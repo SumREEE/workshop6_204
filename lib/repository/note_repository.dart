@@ -1,0 +1,77 @@
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+import '../models/note.dart';
+
+class NoteRepository {
+  static const String _dbName = 'notes_database.db';
+  static const String _tableName = 'notes';
+
+  // ฟังก์ชันเปิดฐานข้อมูล
+  static Future<Database> _database() async {
+    final path = join(await getDatabasesPath(), _dbName);
+
+    return openDatabase(
+      path,
+      version: 1,
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE $_tableName(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT,
+            description TEXT,
+            createdAt TEXT
+          )
+        ''');
+      },
+    );
+  }
+
+  // Insert Note
+  static Future<void> insert({required Note note}) async {
+    final db = await _database();
+    await db.insert(
+      _tableName,
+      note.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  // อ่าน Note ทั้งหมด
+  static Future<List<Note>> getNotes() async {
+    final db = await _database();
+    final List<Map<String, dynamic>> maps = await db.query(
+      _tableName,
+      orderBy: 'createdAt DESC',
+    );
+
+    return List.generate(maps.length, (i) {
+      return Note(
+        id: maps[i]['id'] as int?,
+        title: maps[i]['title'] as String,
+        description: maps[i]['description'] as String,
+        createdAt: DateTime.parse(maps[i]['createdAt'] as String),
+      );
+    });
+  }
+
+  // Update Note
+  static Future<void> update({required Note note}) async {
+    final db = await _database();
+    await db.update(
+      _tableName,
+      note.toMap(),
+      where: 'id = ?',
+      whereArgs: [note.id],
+    );
+  }
+
+  // Delete Note
+  static Future<void> delete({required int id}) async {
+    final db = await _database();
+    await db.delete(
+      _tableName,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+}
